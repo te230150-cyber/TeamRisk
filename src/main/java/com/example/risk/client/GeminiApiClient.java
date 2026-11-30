@@ -12,6 +12,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 @Component
 public class GeminiApiClient {
@@ -82,6 +83,22 @@ public class GeminiApiClient {
                     .retrieve()
                     .body(String.class);
                 
+        } catch (RestClientException e) {
+            throw new RuntimeException("Google Gemini APIとの通信に失敗しました。", e);
+        }
+    }
+
+    public String sendImageToGemini(Map<String, Object> payload) {
+        try {
+            Map<String, Object> safePayload = Objects.requireNonNull(payload, "payload must not be null");
+            return restClient.post()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/models/{model}:generateContent")
+                            .queryParam("key", apiKey)
+                            .build(MODEL_NAME))
+                    .body(safePayload)
+                    .retrieve()
+                    .body(String.class);
         } catch (RestClientException e) {
             throw new RuntimeException("Google Gemini APIとの通信に失敗しました。", e);
         }
