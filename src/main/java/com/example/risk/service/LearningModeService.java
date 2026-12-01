@@ -1,84 +1,193 @@
+
 package com.example.risk.service;
 
-import com.example.risk.model.LearningSessionData;
-import jakarta.servlet.http.HttpSession;
-import org.springframework.stereotype.Service;
+import com.example.risk.model.learning.LearningSessionData;
+import com.example.risk.model.learning.TestQuestion;
+import com.example.risk.model.learning.TestAnswer;
+import com.example.risk.model.learning.TestResult;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.type.TypeReference;
+
+import jakarta.servlet.http.HttpSession;
+
+import org.springframework.stereotype.Service;
+import org.springframework.core.io.ClassPathResource;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class LearningModeService {
 
+    // Sessionに保存する際の属性名
     public static final String SESSION_KEY_LEARNING = "LEARNING_SESSION_DATA";
-    private static final int POINTS_PER_QUESTION = 2; // 1問2点・5問で10点満点[cite: 8]
+
+    // 1問あたりの配点
+    private static final int POINTS_PER_QUESTION = 2;
+
+    // テストの問題数
+    private static final int QUESTION_COUNT = 5;
+
+    // JSONをJavaオブジェクトに変換する
+    private final ObjectMapper objectMapper;
+
+    public LearningModeService(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
 
     /**
-     * 学習・評価モード開始時に前回のテスト得点を初期化する[cite: 8]
+     * 学習モード開始時にSessionデータを初期化する
      */
     public LearningSessionData startOrResetSession(HttpSession session) {
+
         LearningSessionData data = new LearningSessionData();
+
         session.setAttribute(SESSION_KEY_LEARNING, data);
+
         return data;
     }
 
     /**
-     * 5問の回答を自動採点し、得点（0〜10点）を算出する[cite: 8]
+     * Sessionに保存されている学習データを取得する
      */
-    public int gradeTest(List<String> userAnswers, List<String> correctAnswers) {
-        if (userAnswers == null || correctAnswers == null) {
-            return 0;
+    public LearningSessionData getSessionData(HttpSession session) {
+
+        Object data = session.getAttribute(SESSION_KEY_LEARNING);
+
+        if (data instanceof LearningSessionData learningData) {
+            return learningData;
         }
+
+        throw new IllegalStateException("学習データが存在しません");
+    }
+
+    /**
+     * JSONファイルから問題一覧を読み込む
+     */
+    private List<TestQuestion> loadQuestions(String path) {
+
+        try (InputStream input =
+                new ClassPathResource(path).getInputStream()) {
+
+            return objectMapper.readValue(
+                input,
+                new TypeReference<List<TestQuestion>>() {}
+            );
+
+        } catch (IOException e) {
+            throw new IllegalStateException("問題の読み込みに失敗しました", e);
+        }
+    }
+
+    /**
+     * 利用前テストの問題一覧を取得する
+     */
+    public List<TestQuestion> getPreQuestions() {
+        return loadQuestions("data/pre-test.json");
+    }
+
+    /**
+     * 利用後テストの問題一覧を取得する
+     */
+    public List<TestQuestion> getPostQuestions() {
+        return loadQuestions("data/post-test.json");
+    }
+
+    /**
+     * 問題IDに対応する問題を取得する
+     */
+    public TestQuestion getQuestion(
+            List<TestQuestion> questions, int questionId) {
+
+        for (TestQuestion question : questions) {
+
+            if (question.getQuestionId() == questionId) {
+                return question;
+            }
+        }
+
+        throw new IllegalArgumentException("問題が存在しません");
+    }
+
+    /**
+     * 利用者の解答を採点する
+     * 利用前・利用後テストで共通して使用する
+     */
+    public TestResult gradeTest(
+            List<TestQuestion> questions,
+            List<TestAnswer> userAnswers) {
+
+        // 問題数と解答数を確認
+        if (questions == null || userAnswers == null
+                || questions.size() != QUESTION_COUNT
+                || userAnswers.size() != QUESTION_COUNT) {
+
+            throw new IllegalArgumentException("問題数または解答数が不正です");
+        }
+
         int correctCount = 0;
-        int questionCount = Math.min(5, correctAnswers.size());
-        for (int i = 0; i < questionCount; i++) {
-            if (i < userAnswers.size() && correctAnswers.get(i).equals(userAnswers.get(i))) {
+
+        // 解答済みの問題IDを管理する
+        Set<Integer> answeredIds = new HashSet<>();
+
+        for (TestAnswer answer : userAnswers) {
+
+            // 解答の存在と重複を確認
+            if (answer == null
+                    || !answeredIds.add(answer.getQuestionId())) {
+
+                throw new IllegalArgumentException("解答が不正または重複しています");
+            }
+
+            // 解答に対応する問題を取得
+            TestQuestion question =
+                    getQuestion(questions, answer.getQuestionId());
+
+            Integer selectedAnswer = answer.getSelectedAnswer();
+
+            // 選択肢番号の確認
+            if (selectedAnswer == null
+                    || selectedAnswer < 1
+                    || selectedAnswer > question.getChoices().size()) {
+
+                throw new IllegalArgumentException("選択肢番号が不正です");
+            }
+
+            // 正解番号と利用者の解答番号を比較
+            if (question.getCorrectAnswer() == selectedAnswer) {
                 correctCount++;
             }
         }
-        return correctCount * POINTS_PER_QUESTION;
+
+        // 採点結果を生成する
+        TestResult result = new TestResult();
+
+        result.setCorrectCount(correctCount);
+        result.setScore(correctCount * POINTS_PER_QUESTION);
+        result.setAnswers(new ArrayList<>(userAnswers));
+
+        return result;
     }
 
     /**
-     * 利用前テスト（SC005）の得点をセッションに保存する[cite: 8]
+     * 利用前・利用後テストの得点差を算出する
+     * 両方のテスト終了後に使用する
      */
-    public void savePreTestScore(HttpSession session, int score) {
-        LearningSessionData data = getOrCreateSessionData(session);
-        data.setPreTestScore(score);
-        session.setAttribute(SESSION_KEY_LEARNING, data);
+    public int calculateScoreDifference(LearningSessionData data) {
+
+        return data.getPostTestResult().getScore()
+             - data.getPreTestResult().getScore();
     }
 
     /**
-     * 利用後テスト（SC007）の得点をセッションに保存する[cite: 8]
-     */
-    public void savePostTestScore(HttpSession session, int score) {
-        LearningSessionData data = getOrCreateSessionData(session);
-        data.setPostTestScore(score);
-        session.setAttribute(SESSION_KEY_LEARNING, data);
-    }
- 
-    /**
-     * テスト結果比較画面（SC008）向けのセッションデータを取得する[cite: 8]
-     */
-    public LearningSessionData getTestComparison(HttpSession session) {
-        return getOrCreateSessionData(session);
-    }
-
-    /**
-     * 学習・評価モード終了時にセッション内のテスト得点を破棄する[cite: 8]
+     * 学習モード終了時にSessionデータを削除する
      */
     public void clearSessionData(HttpSession session) {
-        if (session != null) {
-            session.removeAttribute(SESSION_KEY_LEARNING);
-        }
-    }
-
-    private LearningSessionData getOrCreateSessionData(HttpSession session) {
-        Object attr = session.getAttribute(SESSION_KEY_LEARNING);
-        if (attr instanceof LearningSessionData data) {
-            return data;
-        }
-        LearningSessionData newData = new LearningSessionData();
-        session.setAttribute(SESSION_KEY_LEARNING, newData);
-        return newData;
+        session.removeAttribute(SESSION_KEY_LEARNING);
     }
 }
