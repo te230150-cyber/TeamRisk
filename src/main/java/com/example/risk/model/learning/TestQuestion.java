@@ -14,6 +14,9 @@ public class TestQuestion {
     // 問題文
     private String question;
 
+    // 問題画像のパス
+    private String imagePath;
+
     // 選択肢一覧
     private List<String> choices;
 
@@ -37,6 +40,14 @@ public class TestQuestion {
 
     public void setQuestion(String question) {
         this.question = question;
+    }
+
+    public String getImagePath() {
+        return imagePath;
+    }
+
+    public void setImagePath(String imagePath) {
+        this.imagePath = imagePath;
     }
 
     public List<String> getChoices() {
