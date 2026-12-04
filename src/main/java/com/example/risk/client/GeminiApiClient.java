@@ -22,20 +22,23 @@ public class GeminiApiClient {
     @Value("${gemini.api.key}")
     private String apiKey;
 
-    // 最新のFlashモデル
+    // 使用するGeminiモデル
     private static final String MODEL_NAME = "gemini-3.5-flash-lite";
 
     public GeminiApiClient(RestClient.Builder restClientBuilder) {
-        // プロキシ設定（学校の環境に合わせてIPやポートを変更してください）
+
+        // 学校のプロキシ設定
         Proxy proxy = new Proxy(
             Proxy.Type.HTTP,
             new InetSocketAddress("172.17.0.2", 80)
         );
 
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        SimpleClientHttpRequestFactory factory =
+                new SimpleClientHttpRequestFactory();
+
         factory.setProxy(proxy);
 
-        // コンストラクタ内でRestClientにプロキシを適用してビルド
+        // RestClientの初期化
         this.restClient = restClientBuilder
                 .baseUrl("https://generativelanguage.googleapis.com/v1beta")
                 .defaultHeader("Content-Type", "application/json")
@@ -44,53 +47,60 @@ public class GeminiApiClient {
     }
 
     /**
-     * 日本語のプロンプトと画像データをGemini APIへ送信する
-     * 
-     * @param prompt     日本語の指示や質問プロンプト
-     * @param imageBytes 送信する画像のバイト配列（PNGやJPEGなど）
-     * @param mimeType   画像のMIMEタイプ（例: "image/jpeg", "image/png"）
+     * プロンプトと画像データをGemini APIへ送信する
+     *
+     * @param prompt 指示や質問
+     * @param imageBytes 画像のバイト配列
+     * @param mimeType 画像のMIMEタイプ
      * @return APIからのレスポンス（JSON文字列）
      */
-    public String sendImageAndPromptToGemini(String prompt, byte[] imageBytes, String mimeType) {
-        try {
-            // 1. 画像をBase64エンコード
-            String base64Image = Base64.getEncoder().encodeToString(imageBytes);
+    public String sendImageAndPromptToGemini(
+            String prompt, byte[] imageBytes, String mimeType) {
 
-            // 2. 型安全にMapを構築
-            Map<String, Object> inlineData = new HashMap<>();
-            inlineData.put("mime_type", mimeType);
-            inlineData.put("data", base64Image);
+        // 1. 画像をBase64エンコード
+        String base64Image =
+                Base64.getEncoder().encodeToString(imageBytes);
 
-            Map<String, Object> inlineDataPart = new HashMap<>();
-            inlineDataPart.put("inline_data", inlineData);
+        // 2. 画像データの構築
+        Map<String, Object> inlineData = new HashMap<>();
+        inlineData.put("mime_type", mimeType);
+        inlineData.put("data", base64Image);
 
-            Map<String, Object> textPart = new HashMap<>();
-            textPart.put("text", prompt);
+        Map<String, Object> inlineDataPart = new HashMap<>();
+        inlineDataPart.put("inline_data", inlineData);
 
-            Map<String, Object> content = new HashMap<>();
-            content.put("parts", List.of(textPart, inlineDataPart));
+        // 3. プロンプトの構築
+        Map<String, Object> textPart = new HashMap<>();
+        textPart.put("text", prompt);
 
-            Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("contents", List.of(content));
+        // 4. コンテンツの構築
+        Map<String, Object> content = new HashMap<>();
+        content.put("parts", List.of(textPart, inlineDataPart));
 
-            // 3. APIリクエストの送信
-            return restClient.post()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/models/{model}:generateContent")
-                            .queryParam("key", apiKey)
-                            .build(MODEL_NAME))
-                    .body(requestBody)
-                    .retrieve()
-                    .body(String.class);
-                
-        } catch (RestClientException e) {
-            throw new RuntimeException("Google Gemini APIとの通信に失敗しました。", e);
-        }
+        // 5. リクエストボディの構築
+        Map<String, Object> requestBody = new HashMap<>();
+        requestBody.put("contents", List.of(content));
+
+        // 6. APIリクエストの送信
+        return sendImageToGemini(requestBody);
     }
 
+    /**
+     * リクエストボディをGemini APIへ送信する
+     */
     public String sendImageToGemini(Map<String, Object> payload) {
         try {
-            Map<String, Object> safePayload = Objects.requireNonNull(payload, "payload must not be null");
+            Map<String, Object> safePayload = new HashMap<>(
+                Objects.requireNonNull(
+                    payload, "payload must not be null"
+                )
+            );
+
+            // Google検索機能を追加
+            //safePayload.putIfAbsent("tools", List.of(
+              //  Map.of("google_search", Map.of())
+            //));
+
             return restClient.post()
                     .uri(uriBuilder -> uriBuilder
                             .path("/models/{model}:generateContent")
@@ -99,8 +109,11 @@ public class GeminiApiClient {
                     .body(safePayload)
                     .retrieve()
                     .body(String.class);
+
         } catch (RestClientException e) {
-            throw new RuntimeException("Google Gemini APIとの通信に失敗しました。", e);
+            throw new RuntimeException(
+                "Google Gemini APIとの通信に失敗しました。", e
+            );
         }
     }
 }
