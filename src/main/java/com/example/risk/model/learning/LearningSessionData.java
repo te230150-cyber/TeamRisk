@@ -16,7 +16,7 @@ public class LearningSessionData {
     private int currentQuestionNumber = 1;
 
     // 選択された学習用画像のID
-    private Integer selectedImageId;
+    private String selectedImageId;
 
     public LearningSessionData() {
     }
@@ -45,11 +45,11 @@ public class LearningSessionData {
         this.currentQuestionNumber = currentQuestionNumber;
     }
 
-    public Integer getSelectedImageId() {
+    public String getSelectedImageId() {
         return selectedImageId;
     }
 
-    public void setSelectedImageId(Integer selectedImageId) {
+    public void setSelectedImageId(String selectedImageId) {
         this.selectedImageId = selectedImageId;
     }
 }

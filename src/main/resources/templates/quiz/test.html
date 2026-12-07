@@ -124,7 +124,7 @@
 
                     <form th:action="${testType == 'post'}
                                       ? @{/quiz/post/answer}
-                                      : @{/quiz/pre/answer}" method="post">
+                                      : @{/quiz/pre/answer}" method="post" autocomplete="off">
 
                         <!-- 問題ID -->
                         <input type="hidden" name="questionId" th:value="${questionId}">
@@ -135,7 +135,7 @@
                             <div class="form-check" th:each="choice, stat : ${choices}">
 
                                 <input class="form-check-input" type="radio" name="answer" th:id="|answer${stat.count}|"
-                                    th:value="${stat.count}" required>
+                                    th:value="${stat.count}"|th:checked="${selectedAnswer==stat.count}" required>
 
                                 <label class="form-check-label" th:for="|answer${stat.count}|" th:text="${choice}">
                                 </label>
@@ -146,7 +146,7 @@
                         <!-- 解答ボタン -->
                         <div class="text-center mt-5">
 
-                            <button type="submit" id="answerButton" class="btn btn-main px-5 py-2" disabled>
+                            <button type="submit" id="answerButton" class="btn btn-main px-5 py-2" >
                                 解答
                             </button>
 
@@ -162,17 +162,7 @@
 
     </main>
 
-    <!-- 選択肢に応じた解答ボタンの活性化 -->
-    <script>
-        const answers = document.querySelectorAll('input[name="answer"]');
-        const answerButton = document.getElementById('answerButton');
-
-        answers.forEach(answer => {
-            answer.addEventListener('change', () => {
-                answerButton.disabled = false;
-            });
-        });
-    </script>
+   
 
 </body>
 

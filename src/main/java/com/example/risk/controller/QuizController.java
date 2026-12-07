@@ -41,12 +41,16 @@ public class QuizController {
     @PostMapping("/start")
     public String postMethodName(HttpSession session) {
         learningModeService.startOrResetSession(session);
-        return "redirect:/quiz/pre";
+        return "redirect:/quiz/pre?number=1";
     }
 
     // 利用前テスト画面の表示
+    // 利用前テスト画面の表示
     @GetMapping("/pre")
-    public String showPreTest(Model model, HttpSession session) {
+    public String showPreTest(
+            @RequestParam(value = "number", required = false) Integer number,
+            Model model,
+            HttpSession session) {
 
         // Sessionから学習データを取得
         LearningSessionData data = learningModeService.getSessionData(session);
@@ -54,11 +58,31 @@ public class QuizController {
         // 利用前テストの問題一覧を取得
         List<TestQuestion> questions = learningModeService.getPreQuestions();
 
-        // 現在の問題番号を取得
-        int questionNumber = data.getCurrentQuestionNumber();
+        // 表示する問題番号を取得
+        int questionNumber = number != null
+                ? number
+                : data.getCurrentQuestionNumber();
 
-        // 現在の問題データを取得
+        // 問題番号の妥当性を確認
+        if (questionNumber < 1
+                || questionNumber > questions.size()
+                || questionNumber > data.getCurrentQuestionNumber()) {
+
+            return "redirect:/quiz/pre?number="
+                    + data.getCurrentQuestionNumber();
+        }
+
+        // 表示する問題データを取得
         TestQuestion question = learningModeService.getQuestion(questions, questionNumber);
+
+        // 保存済みの解答を取得
+        Integer selectedAnswer = data.getPreTestResult()
+                .getAnswers()
+                .stream()
+                .filter(a -> a.getQuestionId() == question.getQuestionId())
+                .map(TestAnswer::getSelectedAnswer)
+                .findFirst()
+                .orElse(null);
 
         // 画面に必要なデータを渡す
         model.addAttribute("testType", "pre");
@@ -67,6 +91,7 @@ public class QuizController {
         model.addAttribute("questionText", question.getQuestion());
         model.addAttribute("imageUrl", question.getImagePath());
         model.addAttribute("choices", question.getChoices());
+        model.addAttribute("selectedAnswer", selectedAnswer);
 
         return "quiz/test";
     }
@@ -91,17 +116,20 @@ public class QuizController {
         if (result.getAnswers().size() >= questions.size()) {
             return "redirect:/quiz/pre/complete";
         }
+        int questionNumber = 0;
+        for (int i = 0; i < questions.size(); i++) {
+            if (questions.get(i).getQuestionId() == questionId) {
+                questionNumber = i + 1;
+                break;
+            }
+        }
 
-        // 現在の問題番号を取得
-        int questionNumber = data.getCurrentQuestionNumber();
-
-        // 送信された問題IDと現在の問題番号を確認
-        if (questionId != questionNumber) {
-            return "redirect:/quiz/pre";
+        if (questionNumber == 0 || questionNumber > data.getCurrentQuestionNumber()) {
+            return "redirect:/quiz/pre?number=" + data.getCurrentQuestionNumber();
         }
 
         // 現在の問題を取得
-        TestQuestion question = learningModeService.getQuestion(questions, questionId);
+        TestQuestion question = learningModeService.getQuestion(questions, questionNumber);
 
         // 選択肢番号の妥当性を確認
         if (answer < 1 || answer > question.getChoices().size()) {
@@ -109,13 +137,28 @@ public class QuizController {
                     HttpStatus.BAD_REQUEST, "不正な解答です");
         }
 
-        // 解答データを作成
-        TestAnswer testAnswer = new TestAnswer();
-        testAnswer.setQuestionId(questionId);
-        testAnswer.setSelectedAnswer(answer);
+        // 解答済みのデータを検索
+        TestAnswer existingAnswer = result.getAnswers()
+                .stream()
+                .filter(a -> a.getQuestionId() == questionId)
+                .findFirst()
+                .orElse(null);
 
-        // Session内の解答一覧に追加
-        result.getAnswers().add(testAnswer);
+        if (existingAnswer != null) {
+
+            // 解答済みの場合は既存の解答を更新
+            existingAnswer.setSelectedAnswer(answer);
+
+        } else {
+
+            // 未解答の場合は新しく解答データを作成
+            TestAnswer testAnswer = new TestAnswer();
+            testAnswer.setQuestionId(questionId);
+            testAnswer.setSelectedAnswer(answer);
+
+            // Session内の解答一覧に追加
+            result.getAnswers().add(testAnswer);
+        }
 
         // 全問解答した場合
         if (result.getAnswers().size() == questions.size()) {
@@ -132,10 +175,12 @@ public class QuizController {
         }
 
         // 問題番号を1つ進める
+        if(questionNumber==data.getCurrentQuestionNumber()){
         data.setCurrentQuestionNumber(questionNumber + 1);
+        }
 
         // 次の問題を表示
-        return "redirect:/quiz/pre";
+        return "redirect:/quiz/pre?number=" + (questionNumber + 1);
     }
 
     // 利用前テスト完了画面
@@ -151,6 +196,56 @@ public class QuizController {
         }
 
         return "quiz/pre-complete";
+    }
+
+    @GetMapping("/select")
+    public String showSelect(Model model, HttpSession session) {
+        // Sessionから学習データを取得
+        LearningSessionData data = learningModeService.getSessionData(session);
+        // 利用前テストが終了してるかの確認
+        if (data.getPreTestResult().getAnswers().size() < learningModeService.getPreQuestions().size()) {
+            return "redirect:/quiz/pre";
+
+        }
+
+        model.addAttribute("images", learningModeService.getLearningImages());
+
+        return "quiz/select";
+    }
+
+    // 学習モードの診断開始処理
+    @PostMapping("/diagnosis/start")
+    public String startDiagnosis(
+            @RequestParam("selectedImageId") String selectedImageId,
+            HttpSession session) {
+
+        // Sessionから学習データを取得
+        LearningSessionData data = learningModeService.getSessionData(session);
+
+        // 利用前テストが終了しているか確認
+        if (data.getPreTestResult().getAnswers().size() < learningModeService.getPreQuestions().size()) {
+
+            return "redirect:/quiz/pre";
+        }
+
+        // 選択された画像IDの妥当性を確認
+        boolean valid = learningModeService.getLearningImages()
+                .stream()
+                .anyMatch(image -> image.getId().equals(selectedImageId));
+
+        if (!valid) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "不正な画像IDです");
+        }
+
+        // 選択された画像IDをSessionに保存
+        data.setSelectedImageId(selectedImageId);
+
+        // 動作確認用
+        System.out.println("選択画像ID：" + data.getSelectedImageId());
+
+        // 一時的に画像選択画面へ戻る
+        return "redirect:/quiz/select";
     }
 
 }

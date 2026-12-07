@@ -5,7 +5,7 @@ import com.example.risk.model.learning.LearningSessionData;
 import com.example.risk.model.learning.TestQuestion;
 import com.example.risk.model.learning.TestAnswer;
 import com.example.risk.model.learning.TestResult;
-
+import com.example.risk.model.learning.LearningImage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
 
@@ -71,13 +71,12 @@ public class LearningModeService {
      */
     private List<TestQuestion> loadQuestions(String path) {
 
-        try (InputStream input =
-                new ClassPathResource(path).getInputStream()) {
+        try (InputStream input = new ClassPathResource(path).getInputStream()) {
 
             return objectMapper.readValue(
-                input,
-                new TypeReference<List<TestQuestion>>() {}
-            );
+                    input,
+                    new TypeReference<List<TestQuestion>>() {
+                    });
 
         } catch (IOException e) {
             throw new IllegalStateException("問題の読み込みに失敗しました", e);
@@ -145,8 +144,7 @@ public class LearningModeService {
             }
 
             // 解答に対応する問題を取得
-            TestQuestion question =
-                    getQuestion(questions, answer.getQuestionId());
+            TestQuestion question = getQuestion(questions, answer.getQuestionId());
 
             Integer selectedAnswer = answer.getSelectedAnswer();
 
@@ -181,7 +179,7 @@ public class LearningModeService {
     public int calculateScoreDifference(LearningSessionData data) {
 
         return data.getPostTestResult().getScore()
-             - data.getPreTestResult().getScore();
+                - data.getPreTestResult().getScore();
     }
 
     /**
@@ -189,5 +187,22 @@ public class LearningModeService {
      */
     public void clearSessionData(HttpSession session) {
         session.removeAttribute(SESSION_KEY_LEARNING);
+    }
+
+    /**
+     * 学習モードで使用する診断画像一覧を取得する
+     * 画像の選定は暫定的なものとする
+     */
+    public List<LearningImage> getLearningImages() {
+        return List.of(
+                new LearningImage(
+                        "PHOTO012",
+                        "/image/diagnosis/PHOTO012.jpeg"),
+                new LearningImage(
+                        "PHOTO013",
+                        "/image/diagnosis/PHOTO013.jpeg"),
+                new LearningImage(
+                        "PHOTO014",
+                        "/image/diagnosis/PHOTO014.jpeg"));
     }
 }
