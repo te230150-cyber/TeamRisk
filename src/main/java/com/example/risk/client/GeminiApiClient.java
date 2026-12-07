@@ -71,6 +71,8 @@ public class GeminiApiClient {
     public String sendImageAndPromptToGemini(
             String prompt, byte[] imageBytes, String mimeType) {
 
+        Objects.requireNonNull(imageBytes, "imageBytes must not be null");
+
         // 1. 画像をBase64エンコード
         String base64Image =
                 Base64.getEncoder().encodeToString(imageBytes);
@@ -95,7 +97,7 @@ public class GeminiApiClient {
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put("contents", List.of(content));
 
-        // 6. APIリクエストの送信
+        // 6. APIリクエストの送信（sendImageToGemini経由でリトライ適用）
         return sendImageToGemini(requestBody);
     }
 
@@ -103,31 +105,68 @@ public class GeminiApiClient {
      * リクエストボディをGemini APIへ送信する
      */
     public String sendImageToGemini(Map<String, Object> payload) {
-        try {
-            Map<String, Object> safePayload = new HashMap<>(
+        Map<String, Object> safePayload = new HashMap<>(
                 Objects.requireNonNull(
-                    payload, "payload must not be null"
+                        payload, "payload must not be null"
                 )
-            );
+        );
 
-            // Google検索機能を追加
-            //safePayload.putIfAbsent("tools", List.of(
-              //  Map.of("google_search", Map.of())
-            //));
+        // Google検索機能を追加
+        //safePayload.putIfAbsent("tools", List.of(
+          //  Map.of("google_search", Map.of())
+        //));
 
-            return restClient.post()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/models/{model}:generateContent")
-                            .queryParam("key", apiKey)
-                            .build(MODEL_NAME))
-                    .body(safePayload)
-                    .retrieve()
-                    .body(String.class);
+        return executeWithRetry(() -> postGenerateContent(safePayload));
+    }
 
-        } catch (RestClientException e) {
-            throw new RuntimeException(
-                "Google Gemini APIとの通信に失敗しました。", e
-            );
+    private String postGenerateContent(Map<String, Object> safePayload) {
+        return restClient.post()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/models/{model}:generateContent")
+                        .queryParam("key", apiKey)
+                        .build(MODEL_NAME))
+                .body(safePayload)
+                .retrieve()
+                .body(String.class);
+    }
+
+    private String executeWithRetry(Supplier<String> apiCall) {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                return apiCall.get();
+            } catch (RestClientResponseException e) {
+                int statusCode = e.getStatusCode().value();
+                boolean isRetryable = isRetryableStatus(statusCode, e);
+
+                if (!isRetryable || attempt >= MAX_RETRIES) {
+                    String detail = buildErrorDetail(statusCode, e.getResponseBodyAsString());
+                    log.error("Google Gemini API 呼び出し失敗: {}", detail, e);
+                    throw new RuntimeException(
+                            "Google Gemini APIとの通信に失敗しました。" + detail, e
+                    );
+                }
+
+                long sleepMs = computeBackoffMillis(attempt);
+                log.warn(
+                        "Google Gemini API が一時エラー (HTTP {}) を返しました。{}ms 後にリトライします（{}/{}回目）",
+                        statusCode, sleepMs, attempt + 1, MAX_RETRIES
+                );
+                sleepQuietly(sleepMs);
+            } catch (RestClientException e) {
+                if (attempt >= MAX_RETRIES) {
+                    log.error("Google Gemini API との通信例外が発生しました", e);
+                    throw new RuntimeException(
+                            "Google Gemini APIとの通信に失敗しました。", e
+                    );
+                }
+
+                long sleepMs = computeBackoffMillis(attempt);
+                log.warn(
+                        "Google Gemini API との通信例外が発生しました。{}ms 後にリトライします（{}/{}回目）: {}",
+                        sleepMs, attempt + 1, MAX_RETRIES, e.getMessage()
+                );
+                sleepQuietly(sleepMs);
+            }
         }
     }
 
