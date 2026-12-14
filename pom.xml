@@ -50,6 +50,26 @@
 		</dependency>
 
 		<!--
+			Spring Boot Test 
+			Spring Bootのテストに必要なライブラリをまとめた依存関係
+		-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
+
+		<!--
+			lombok
+			Javaのボイラープレートコードを自動生成するライブラリ
+			ゲッターセッターを自動生成してくれたりする
+		-->
+		<dependency>
+    		<groupId>org.springframework.boot</groupId>
+    		<artifactId>spring-boot-devtools</artifactId>
+		</dependency>
+
+		<!--
 			lombok
 			Javaのボイラープレートコードを自動生成するライブラリ
 			ゲッターセッターを自動生成してくれたりする
