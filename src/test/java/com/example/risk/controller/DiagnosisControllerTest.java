@@ -1,4 +1,4 @@
-package com.example.risk;
+package com.example.risk.controller;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,7 +10,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.multipart.MultipartFile;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyByte;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -20,6 +22,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+import java.util.concurrent.CompletableFuture;
 
 import com.example.risk.controller.DiagnosisController;
 import com.example.risk.controller.MainController;
@@ -73,7 +77,7 @@ public class DiagnosisControllerTest {
 
     @Test
     void 診断処理開始_正常系() throws Exception {
-        when(diagnosis_service.execute(anyString(),any(MultipartFile.class))).thenReturn(true);
+        doNothing().when(diagnosis_service).execute(any(),any(),any());
         DiagnosisSession dummy = new DiagnosisSession();
         MockMultipartFile file = new MockMultipartFile(
             "image",
@@ -81,26 +85,11 @@ public class DiagnosisControllerTest {
             "image/jpg",
             "dummy image".getBytes()
         );
-        dummy.setImage(file);
+        dummy.setImage_bytes(file.getBytes());
+        dummy.setMime_type(file.getContentType());
         mockmvc.perform(post("/diagnosis/start").sessionAttr("DiagnosisSession", dummy))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/diagnosis/progress/"+dummy.getJobId()));
-    }
-
-    @Test
-    void 診断処理開始_異常系() throws Exception {
-        when(diagnosis_service.execute(anyString(),any(MultipartFile.class))).thenReturn(false);
-        DiagnosisSession dummy = new DiagnosisSession();
-        MockMultipartFile file = new MockMultipartFile(
-            "image",
-            "test.jpg",
-            "image/jpg",
-            "dummy image".getBytes()
-        );
-        dummy.setImage(file);
-        mockmvc.perform(post("/diagnosis/start").sessionAttr("DiagnosisSession", dummy))
-        .andExpect(status().isOk())
-        .andExpect(model().attribute("message", "エラーが発生しました。"));
     }
 
     @Test

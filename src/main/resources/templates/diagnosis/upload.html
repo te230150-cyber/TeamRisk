@@ -1,15 +1,3 @@
-<<<<<<< HEAD
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <title>アップロード</title>
-</head>
-<body>
-    <h1>アップロード</h1>
-</body>
-</html>
-=======
 
 <!DOCTYPE html>
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
@@ -122,6 +110,17 @@
                 return;
             }
 
+            const result = confirm("サーバーに画像をアップロードします。");
+
+            if(!result){
+                imageFile.value = "";
+                preview.style.display = "none";
+                preview.removeAttribute("src");
+                button.disabled = true;
+                return;
+            }
+
+
             const formdata = new FormData();
             const url = "/diagnosis/upload"
             formdata.append("image",file)
@@ -155,4 +154,3 @@
 
 </body>
 </html>
->>>>>>> feature/view

@@ -1,24 +1,5 @@
 package com.example.risk.service;
 
-<<<<<<< HEAD
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
-import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
-
-import lombok.Getter;
-
-@Service 
-@Getter 
-
-
-public class DiagnosisService {
-
-    private enum job_status{
-        WAITING,
-        RUNNNIG,
-=======
 import com.example.risk.client.GeminiApiClient;
 import com.example.risk.model.DiagnosisForm;
 import com.example.risk.model.DiagnosisResult;
@@ -66,25 +47,12 @@ public class DiagnosisService {
     */
     private enum JobStatus {
         WAITING,
->>>>>>> origin/feature/service
         COMPLETE,
         ERROR
     }
 
-<<<<<<< HEAD
-    private final Map<String, job_status> job_info = new ConcurrentHashMap<String, job_status>();
-    public boolean execute(String jobId, MultipartFile file){
-        boolean result = true;
-        return result;
-    }
-
-    public String getStatus(String jobId){
-        return job_info.get(jobId).toString();
-    }
-}
-=======
-    private static final Logger log = LoggerFactory.getLogger(DiagnosisService.class);
-    private static final long TIMEOUT_SECONDS = 120L; // 設計書 7.3.1: 120秒タイムアウト
+    // private static final Logger log = LoggerFactory.getLogger(DiagnosisService.class);
+    // private static final long TIMEOUT_SECONDS = 120L; // 設計書 7.3.1: 120秒タイムアウト
 
     private Cache<String, DiagnosisResult> diagnosis_result = Caffeine.newBuilder()
                                                                 .build();
@@ -157,8 +125,8 @@ public class DiagnosisService {
                 diagnosis_status.put(jobId, JobStatus.COMPLETE);
 
         }catch(Exception e){
+            e.printStackTrace();
             diagnosis_status.put(jobId, JobStatus.ERROR);
-            log.error("診断処理でエラーが発生しました。jobId={}", jobId, e);
         }
                 
                 
@@ -257,6 +225,7 @@ public class DiagnosisService {
             7. リスクが検出されなかった場合は空配列とする。
             8. 根拠のない情報を追加しない。
             9. imageはnullとする。
+            10.撮影位置が推測困難であるとなっていた場合はlocationは[推測困難]とする。
 
             【撮影位置推測結果】
             %s
@@ -279,7 +248,7 @@ public class DiagnosisService {
             ObjectNode json = (ObjectNode)mapper.readTree(final_report);
             json.put("image", image_bytes);
             
-            DiagnosisResult result = mapper.readValue(final_report, DiagnosisResult.class);
+            DiagnosisResult result = mapper.readValue(json.toString(), DiagnosisResult.class);
             return result;
         }catch(Exception e) {
             throw new RuntimeException("ジェイソンの変換に失敗しました。", e);
@@ -292,7 +261,11 @@ public class DiagnosisService {
     }
 
     public String getStatus(String job_id){
-        return diagnosis_status.getIfPresent(job_id).name();
+        JobStatus status = diagnosis_status.getIfPresent(job_id);
+        if(status == null){
+            return "NOT_FOUND";
+        }
+        return status.name();
     }
 
     public DiagnosisResult getResult(String job_id){
@@ -340,4 +313,3 @@ public class DiagnosisService {
     //     return result;
     // }
 }
->>>>>>> origin/feature/service

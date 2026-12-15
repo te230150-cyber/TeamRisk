@@ -1,13 +1,4 @@
 <!DOCTYPE html>
-<<<<<<< HEAD
-<html lang="ja">
-<head>
-    <meta charset="UTF-8">
-    <title>診断中</title>
-</head>
-<body>
-    <h1>診断中</h1>
-=======
 <html lang="ja" xmlns:th="http://www.thymeleaf.org">
 
 <head>
@@ -59,7 +50,37 @@
         </p>
 
     </main>
+    <script th:inline="javascript">
+        const jobId = location.pathname.split("/").pop();
+        async function polling() {
+            try{
+                const response = await fetch(
+                    `/diagnosis/status/${jobId}`
+                );
 
->>>>>>> feature/view
+                if(!response.ok){
+                    throw new Error("状態の取得に失敗しました");
+                }
+
+                const data = await response.json();
+
+                if(data.status === "COMPLETE"){
+                    location.href = `/diagnosis/result/${jobId}`
+                    return;
+                }
+                if(data.status === "ERORR"){
+                    location.href = "/erorr"
+                    return;
+                }
+
+                setTimeout(polling,5000);
+            }catch (erorr){
+                console.error(erorr);
+                location.href = "/erorr"
+            }
+        }
+
+        polling();
+    </script>
 </body>
 </html>

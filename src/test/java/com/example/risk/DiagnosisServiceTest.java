@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 
@@ -99,6 +100,7 @@ class DiagnosisServiceTest {
         String mime_type = "image/jpeg";
         
         diagnosis_service.execute("ABCD", image_byte, mime_type);
+
 
         await()
             .atMost(10, TimeUnit.MINUTES)

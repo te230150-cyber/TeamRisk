@@ -1,8 +1,10 @@
 package com.example.risk.controller;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -15,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.example.risk.model.DiagnosisForm;
+import com.example.risk.model.DiagnosisResult;
 import com.example.risk.model.DiagnosisSession;
 import com.example.risk.service.DiagnosisService;
 
@@ -52,20 +55,25 @@ public class DiagnosisController {
     public Map<String,Boolean> img_upload(HttpSession session, @ModelAttribute DiagnosisForm diagnosis_Form) {
 
         DiagnosisSession diagnosis_session = new DiagnosisSession();
-        diagnosis_session.setImage(diagnosis_Form.getImage());
+        MultipartFile file = diagnosis_Form.getImage();
+        diagnosis_session.setMime_type(diagnosis_Form.getImage().getContentType());
+
+        try{
+            diagnosis_session.setImage_bytes(file.getBytes());
+        }catch(IOException e){
+            e.printStackTrace();
+        }
 
         session.setAttribute("DiagnosisSession", diagnosis_session);
 
-        MultipartFile file = diagnosis_Form.getImage();
-
         Map<String,Boolean> response = new HashMap<>();
 
-        if(file == null || file.isEmpty()){
+        if(diagnosis_session.getImage_bytes() == null ){
             response.put("status", false);
             return response;
         }
 
-        if(!"image/jpeg".equals(file.getContentType()) && !"image/ping".equals(file.getContentType())){
+        if(!"image/jpeg".equals(diagnosis_session.getMime_type()) && !"image/ping".equals(diagnosis_session.getMime_type())){
             response.put("status", false);
             return response;
         }
@@ -78,18 +86,20 @@ public class DiagnosisController {
     public String diagnosis_start(Model model,HttpSession session) {
         DiagnosisSession diagnosis_session = (DiagnosisSession)session.getAttribute("DiagnosisSession");
 
-        MultipartFile file = diagnosis_session.getImage();
         String jobId = UUID.randomUUID().toString();
+        byte[] image_bytes = null;
 
-       boolean ok = diagnosis_service.execute(jobId,file);
-
-        if(!ok){
-            model.addAttribute("message","エラーが発生しました。");
-            return "diagnosis/upload";
+        image_bytes = diagnosis_session.getImage_bytes();
+        
+        if (image_bytes == null) {
+            return "redirect:/erorr";
         }
-
+        
+        diagnosis_service.execute(jobId,image_bytes,diagnosis_session.getMime_type());
         diagnosis_session.setJobId(jobId);
-        return "redirect:/diagnosis/progress/"+jobId;
+
+        return "redirect:/diagnosis/progress/" + jobId;
+        
     }
     
     @GetMapping("progress/{jobId}")
@@ -119,6 +129,26 @@ public class DiagnosisController {
         result.put("status",(String)diagnosis_service.getStatus(jobId));
         return result;
     }
+
+    @GetMapping("/result/{jobId}")
+    public String diagnosis_result(Model model, HttpSession session, @PathVariable String jobId) {
+        DiagnosisSession diagnosis_session = (DiagnosisSession)session.getAttribute("DiagnosisSession");
+        String session_jobId = (String)diagnosis_session.getJobId();
+
+        if(!jobId.equals(session_jobId)){
+            return "redirect:/erorr";
+        }
+
+        DiagnosisResult result = diagnosis_service.getResult(jobId);
+
+        if(result == null){
+            model.addAttribute("Result",result);
+        }
+
+        return "diagnosis/result";
+
+    }
+    
     
     
 }
