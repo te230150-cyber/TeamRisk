@@ -50,6 +50,7 @@
 		</dependency>
 
 		<!--
+<<<<<<< HEAD
 			Spring Boot Test 
 			Spring Bootのテストに必要なライブラリをまとめた依存関係
 		-->
@@ -79,17 +80,70 @@
 			<artifactId>lombok</artifactId>
 			<version>1.18.30</version>
 			<optional>true</optional>
+=======
+			lombok
+			Javaのボイラープレートコードを自動生成するライブラリ
+			ゲッターセッターを自動生成してくれたりする
+		-->
+		<dependency>
+			<groupId>org.projectlombok</groupId>
+			<artifactId>lombok</artifactId>
+			<version>1.18.30</version>
+			<optional>true</optional>
 		</dependency>
 
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-thymeleaf</artifactId>
 		</dependency>
+
+		<dependency>
+			<groupId>com.google.genai</groupId>
+			<artifactId>google-genai</artifactId>
+			<version>2.6.0</version>
+>>>>>>> origin/feature/service
+		</dependency>
+
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+<<<<<<< HEAD
+			<artifactId>spring-boot-starter-thymeleaf</artifactId>
+=======
+			<artifactId>spring-boot-starter-cache</artifactId>
+		</dependency>
+
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
+
+		<dependency>
+			<groupId>org.awaitility</groupId>
+			<artifactId>awaitility</artifactId>
+			<scope>test</scope>
+>>>>>>> origin/feature/service
+		</dependency>
 	</dependencies>
 
 	<build>
 		<plugins>
 			<plugin>
+<<<<<<< HEAD
+=======
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<argLine>
+						-Djavax.net.debug=ssl,handshake
+						-Dhttp.proxyHost=172.17.0.2
+						-Dhttp.proxyPort=80
+						-Dhttps.proxyHost=172.17.0.2
+						-Dhttps.proxyPort=80
+					</argLine>
+				</configuration>
+    		</plugin>
+			<plugin>
+>>>>>>> origin/feature/service
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
 			</plugin>
