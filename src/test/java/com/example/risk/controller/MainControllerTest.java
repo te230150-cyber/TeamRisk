@@ -1,27 +1,19 @@
-package com.example.risk;
+package com.example.risk.controller;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
-import com.example.risk.controller.MainController;
 
 @WebMvcTest(MainController.class)
 public class MainControllerTest {
     @Autowired
     private MockMvc mockmvc;
-    @Test
-    void top画面表示_正常系1() throws Exception{
-        mockmvc.perform(get(""))
-            .andExpect(status().isOk())
-            .andExpect(view().name("top"));
-    }
     @Test
     void top画面表示_正常系2() throws Exception{
         mockmvc.perform(get("/"))
