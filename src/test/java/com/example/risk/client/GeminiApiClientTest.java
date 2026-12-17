@@ -41,11 +41,7 @@ public class GeminiApiClientTest {
             .bindTo(builder)
             .build();
 
-        // テスト対象の初期化
-        geminiApiClient = new GeminiApiClient(
-            builder.build(),
-            "test-api-key"
-        );
+      
     }
 
     // API通信成功
