@@ -16,7 +16,6 @@ public class DiagnosisService {
 
     private enum job_status{
         WAITING,
-        RUNNNIG,
         COMPLETE,
         ERROR
     }
