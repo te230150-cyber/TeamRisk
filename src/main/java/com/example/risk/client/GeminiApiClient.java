@@ -19,6 +19,8 @@ import com.google.genai.types.ThinkingConfig;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+
+
 @Component
 public class GeminiApiClient {
 
