@@ -87,27 +87,11 @@
 			<artifactId>awaitility</artifactId>
 			<scope>test</scope>
 		</dependency>
+
 	</dependencies>
 
 	<build>
 		<plugins>
-			<plugin>
-				<groupId>org.apache.maven.plugins</groupId>
-				<artifactId>maven-surefire-plugin</artifactId>
-				<configuration>
-					<argLine>
-						-Djavax.net.debug=ssl,handshake
-						-Dhttp.proxyHost=172.17.0.2
-						-Dhttp.proxyPort=80
-						-Dhttps.proxyHost=172.17.0.2
-						-Dhttps.proxyPort=80
-					</argLine>
-				</configuration>
-    		</plugin>
-			<plugin>
-				<groupId>org.springframework.boot</groupId>
-				<artifactId>spring-boot-maven-plugin</artifactId>
-			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>
