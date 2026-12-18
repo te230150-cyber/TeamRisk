@@ -6,6 +6,7 @@ import lombok.Data;
 
 @Data 
 public class DiagnosisSession {
-    private MultipartFile image;
+    private byte[] image_bytes;
+    private String mime_type;
     private String jobId;
 }

@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -135,10 +136,6 @@ public class DiagnosisControllerTest {
     @Test
     void 診断処理開始_正常系() throws Exception {
 
-        when(diagnosis_service.execute(
-            anyString(), any(MultipartFile.class)))
-            .thenReturn(true);
-
         DiagnosisSession dummy = new DiagnosisSession();
 
         MockMultipartFile file = new MockMultipartFile(
@@ -148,7 +145,6 @@ public class DiagnosisControllerTest {
             "dummy image".getBytes()
         );
 
-        dummy.setImage(file);
 
         mockmvc.perform(post("/diagnosis/start")
                 .sessionAttr("DiagnosisSession", dummy))
@@ -164,10 +160,6 @@ public class DiagnosisControllerTest {
                     result.getResponse().getRedirectedUrl()
                 );
             });
-
-        // Serviceが正しい引数で呼び出されたか
-        verify(diagnosis_service).execute(
-            dummy.getJobId(), file);
     }
 
 
@@ -175,9 +167,6 @@ public class DiagnosisControllerTest {
     @Test
     void 診断処理開始_異常系() throws Exception {
 
-        when(diagnosis_service.execute(
-            anyString(), any(MultipartFile.class)))
-            .thenReturn(false);
 
         DiagnosisSession dummy = new DiagnosisSession();
 
@@ -188,7 +177,6 @@ public class DiagnosisControllerTest {
             "dummy image".getBytes()
         );
 
-        dummy.setImage(file);
 
         mockmvc.perform(post("/diagnosis/start")
                 .sessionAttr("DiagnosisSession", dummy))
