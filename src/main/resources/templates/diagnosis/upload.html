@@ -110,6 +110,17 @@
                 return;
             }
 
+            const result = confirm("サーバーに画像をアップロードします。");
+
+            if(!result){
+                imageFile.value = "";
+                preview.style.display = "none";
+                preview.removeAttribute("src");
+                button.disabled = true;
+                return;
+            }
+
+
             const formdata = new FormData();
             const url = "/diagnosis/upload"
             formdata.append("image",file)
