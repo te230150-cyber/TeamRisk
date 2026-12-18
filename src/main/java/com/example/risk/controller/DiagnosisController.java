@@ -4,9 +4,10 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+// import java.util.concurrent.CompletableFuture;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -23,12 +24,12 @@ import com.example.risk.service.DiagnosisService;
 
 import jakarta.servlet.http.HttpSession;
 
-import jakarta.servlet.http.HttpSession;
+// import jakarta.servlet.http.HttpSession;
 
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestParam;
+// import org.springframework.web.bind.annotation.RequestBody;
+// import org.springframework.web.bind.annotation.RequestParam;
 
 
 
@@ -40,8 +41,8 @@ public class DiagnosisController {
     
     private final DiagnosisService diagnosis_service;
 
-    public DiagnosisController(DiagnosisService diagnosis_Service){
-        this.diagnosis_service = diagnosis_Service;
+    public DiagnosisController(DiagnosisService diagnosis_service){
+        this.diagnosis_service = diagnosis_service;
     }
 
     @GetMapping("/top")
@@ -63,7 +64,7 @@ public class DiagnosisController {
         }catch(IOException e){
             e.printStackTrace();
         }
-
+        
         session.setAttribute("DiagnosisSession", diagnosis_session);
 
         Map<String,Boolean> response = new HashMap<>();
@@ -73,7 +74,7 @@ public class DiagnosisController {
             return response;
         }
 
-        if(!"image/jpeg".equals(diagnosis_session.getMime_type()) && !"image/ping".equals(diagnosis_session.getMime_type())){
+        if(!"image/jpeg".equals(diagnosis_session.getMime_type()) && !"image/png".equals(diagnosis_session.getMime_type())){
             response.put("status", false);
             return response;
         }
@@ -141,10 +142,11 @@ public class DiagnosisController {
 
         DiagnosisResult result = diagnosis_service.getResult(jobId);
 
-        if(result == null){
-            model.addAttribute("Result",result);
+        if(result == null || diagnosis_service.getStatus(jobId) == "ERORR"){
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR);
         }
 
+        model.addAttribute("result",result);
         return "diagnosis/result";
 
     }

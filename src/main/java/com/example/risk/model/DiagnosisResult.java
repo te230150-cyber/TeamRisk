@@ -16,7 +16,7 @@ public class DiagnosisResult {
 
     // Getter / Setter は省略（必要に応じて記述）
 
-    byte[] image;
+    String image;
     String location;
     String rank;
     String[] risk;    

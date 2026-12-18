@@ -29,7 +29,7 @@ public class GeminiApiClient {
     GenerateContentConfig config = GenerateContentConfig.builder()
                                     .thinkingConfig(
                                         ThinkingConfig.builder()
-                                            .thinkingBudget(64)
+                                            .thinkingBudget(1024)
                                             .build())
                                     // .tools(List.of(
                                     //     Tool.builder()
@@ -85,7 +85,7 @@ public class GeminiApiClient {
             Content content = Content.builder()
                                     .parts(List.of(part_text,part_image))
                                     .build();
-            GenerateContentResponse response = client.models.generateContent("gemini-4-hydrogen", content, config);
+            GenerateContentResponse response = client.models.generateContent("gemini-3.5-flash-lite", content, config);
             return response.text();
         }catch(Exception e){
             throw new RuntimeException("API呼び出しに失敗しました", e);

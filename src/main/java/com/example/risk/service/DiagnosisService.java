@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.RemovalCause;
 
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
@@ -60,7 +61,9 @@ public class DiagnosisService {
     private Cache<String, JobStatus> diagnosis_status = Caffeine.newBuilder()
                                                         .expireAfterWrite(Duration.ofMinutes(10))
                                                                 .removalListener((key, value, cause) -> {
-                                                                    diagnosis_result.invalidate((String)key);
+                                                                    if(cause == RemovalCause.EXPIRED){
+                                                                        diagnosis_result.invalidate((String)key);
+                                                                    }
                                                                 })
                                                         .build();
     
@@ -118,9 +121,11 @@ public class DiagnosisService {
                 "検証方法は任せます。\r\n" +
                 "矛盾点や別の可能性も考慮し、最も妥当な撮影位置を判断してください。/r/n", clean_image, mime_type);
                 
-                DiagnosisResult final_report = response_create(image_bytes, prediction_result, evidence_result, verification_result);
+                DiagnosisResult final_report = response_create(image_bytes, mime_type, prediction_result, evidence_result, verification_result);
                 
                 diagnosis_seve(jobId, final_report);
+                
+               DiagnosisResult result = getResult(jobId);
 
                 diagnosis_status.put(jobId, JobStatus.COMPLETE);
 
@@ -198,13 +203,13 @@ public class DiagnosisService {
 
     }
 
-    private DiagnosisResult response_create(byte[] image_bytes, String prediction_result, String evidence_result, String verification_result){
+    private DiagnosisResult response_create(byte[] image_bytes, String mime_type, String prediction_result, String evidence_result, String verification_result){
         String formattingPrompt = """
             以下の分析結果を統合し、撮影画像の診断結果をJSON形式で出力してください。
 
-            新たな推測や調査は行わず、提供された分析結果に基づいて整理してください。
+            新たな推測や調査は行わず、提供された分析結果に含まれる情報のみを使用してください。
 
-            出力形式:
+            【出力形式】
             {
             "image": null,
             "location": "推定撮影場所",
@@ -215,17 +220,29 @@ public class DiagnosisService {
             ]
             }
 
-            ルール:
-            1. JSON以外の文章は出力しない。
-            2. locationには最も可能性が高い撮影場所を記載する。
-            3. 撮影場所を推定できない場合はnullとする。
-            4. rankは危険度に応じてA、B、Cのいずれかとする。
-            5. rankの判定には、事前に定義された危険度基準を使用する。
-            6. riskには検出されたリスクを文字列の配列として格納する。
-            7. リスクが検出されなかった場合は空配列とする。
-            8. 根拠のない情報を追加しない。
-            9. imageはnullとする。
-            10.撮影位置が推測困難であるとなっていた場合はlocationは[推測困難]とする。
+            【ルール】
+
+            1. JSON以外の文章は出力しないでください。
+            2. locationには、撮影位置推測結果に基づく最も可能性が高い撮影場所を記載してください。
+            3. 撮影場所を推定できない場合はnullとしてください。
+            4. 撮影位置推測結果に「推測困難」と記載されている場合は、locationを「推測困難」としてください。
+            5. rankは危険度に応じてA、B、Cのいずれかとしてください。
+            6. rankの判定には、事前に定義された危険度基準を使用してください。
+            7. riskには、3つの分析結果から検出されたリスクをすべて抽出し、文字列の配列として格納してください。
+            9. rankとriskは区別して判定してください。rankがCであっても、検出されたリスクがあればriskに格納してください。
+            10. 根拠のない情報を追加しないでください。
+            11. imageは必ずnullとしてください。
+            12. JSONのキー名とデータ型は指定された形式を厳守してください。
+
+            【riskの抽出ルール】
+
+            1. riskには、撮影場所の特定に使用された根拠や手がかりを文字列の配列として格納すること。
+            2. 撮影位置推測結果、根拠分析結果、整合性確認結果のすべてを確認し、場所の特定に利用された情報を抽出すること。
+            3. 建物、看板、道路、標識、周辺施設、地形、景観、構造物など、場所の特定に使用された情報を簡潔に記載すること。
+            4. 詳細な説明や分析過程は記載せず、「建物の看板」「道路の形状」「周辺施設」など、どのような情報が使われたのかを短い表現で記載すること。
+            5. 同じ種類の根拠は重複させず、まとめて記載すること。
+            6. 分析結果に記載されていない根拠を追加しないこと。
+            7. 根拠が確認できない場合に限り、空配列 [] とすること。
 
             【撮影位置推測結果】
             %s
@@ -246,7 +263,9 @@ public class DiagnosisService {
         
         try{
             ObjectNode json = (ObjectNode)mapper.readTree(final_report);
-            json.put("image", image_bytes);
+            String base64_image = Base64.getEncoder().encodeToString(image_bytes);
+            String image =  "data:" + mime_type + ";base64," + base64_image;
+            json.put("image", image);
             
             DiagnosisResult result = mapper.readValue(json.toString(), DiagnosisResult.class);
             return result;
@@ -256,7 +275,6 @@ public class DiagnosisService {
     }
 
     private void diagnosis_seve(String job_id, DiagnosisResult result){
-        diagnosis_status.put(job_id, JobStatus.COMPLETE);
         diagnosis_result.put(job_id, result);
     }
 

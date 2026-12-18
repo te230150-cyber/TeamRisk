@@ -74,7 +74,7 @@ class DiagnosisServiceTest {
     void 診断結果取得テスト(){
 
         DiagnosisResult dummy_result = new DiagnosisResult();
-        dummy_result.setImage("dummy data".getBytes());
+        dummy_result.setImage("dummy data");
         dummy_result.setLocation("ここは地球です");
         dummy_result.setRank("UR");
         dummy_result.setRisk(new String[]{"青色が多い","近くに衛星がある"});
