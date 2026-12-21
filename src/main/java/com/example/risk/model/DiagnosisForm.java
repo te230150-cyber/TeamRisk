@@ -1,20 +1,10 @@
 package com.example.risk.model;
 
+import org.springframework.web.multipart.MultipartFile;
+
+import lombok.Data;
+
+@Data 
 public class DiagnosisForm {
-    private String mode = "NORMAL";
-
-    public DiagnosisForm() {
-    }
-
-    public DiagnosisForm(String mode) {
-        this.mode = mode;
-    }
-
-    public String getMode() {
-        return mode;
-    }
-
-    public void setMode(String mode) {
-        this.mode = mode;
-    }
+    private MultipartFile image;
 }

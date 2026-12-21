@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 
@@ -73,7 +74,7 @@ class DiagnosisServiceTest {
     void 診断結果取得テスト(){
 
         DiagnosisResult dummy_result = new DiagnosisResult();
-        dummy_result.setImage("dummy data".getBytes());
+        dummy_result.setImage("dummy data");
         dummy_result.setLocation("ここは地球です");
         dummy_result.setRank("UR");
         dummy_result.setRisk(new String[]{"青色が多い","近くに衛星がある"});
@@ -99,6 +100,7 @@ class DiagnosisServiceTest {
         String mime_type = "image/jpeg";
         
         diagnosis_service.execute("ABCD", image_byte, mime_type);
+
 
         await()
             .atMost(10, TimeUnit.MINUTES)
