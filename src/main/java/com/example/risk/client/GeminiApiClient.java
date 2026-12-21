@@ -44,7 +44,7 @@ public class GeminiApiClient {
                                     //     .build()))
                                     .build();
 
-    public GeminiApiClient(@Value("${API_KEY}") String api_key){
+    public GeminiApiClient(@Value("${GEMINIAPIKEY}") String api_key){
         this.client = Client.builder()
         .apiKey(api_key)
         .build();
