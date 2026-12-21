@@ -1,0 +1,20 @@
+
+POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key={{apiKey}}
+Content-Type: application/json
+
+{
+  "contents": [
+    {
+      "parts": [
+        {
+          "text": "おはよう"
+        }
+      ]
+    }
+  ],
+  "generationConfig": {
+    "thinkingConfig": {
+      "thinkingBudget": 2048
+    }
+  }
+}
