@@ -34,7 +34,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 
 
 
-
 @Controller
 @RequestMapping("/diagnosis")
 public class DiagnosisController {

@@ -1,14 +1,29 @@
 package com.example.risk.service;
 
+import com.example.risk.model.RiskFactor;
+
 import org.springframework.stereotype.Service;
 
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+
+import com.example.risk.model.RiskFactor;
 
 @Service
 public class RiskScoringService {
 
+    private RiskFactor createFactor(String category,String description){
+        RiskFactor factor = new RiskFactor();
+
+        factor.setCategory(category);
+        factor.setDescription(description);
+
+        return factor;
+    }
+
+    // 点数計算結果
     public record ScoringOutcome(
             int totalScore,
             String riskLevel,
@@ -17,68 +32,107 @@ public class RiskScoringService {
     ) {}
 
     public ScoringOutcome calculate(
-            List<String> rawDetectedFactors,
+            List<RiskFactor> rawDetectedFactors,
             boolean prefectureEstimated,
             boolean municipalityEstimated
     ) {
-        // 同一名称の重複排除（同じ施設・駅・地名が複数回検出されても1回のみ加点）[cite: 8]
-        Set<String> uniqueFactors = new LinkedHashSet<>();
+
+        // 検出要因と点数を保持
+        Map<String, Integer> uniqueFactors =
+                new LinkedHashMap<>();
+
+        // 1. 検出要因の分類・重複排除
         if (rawDetectedFactors != null) {
-            for (String factor : rawDetectedFactors) {
-                if (factor != null && !factor.isBlank()) {
-                    uniqueFactors.add(factor.trim());
+
+            for (RiskFactor factor : rawDetectedFactors) {
+
+                if (factor == null
+                        || factor.getCategory() == null
+                        || factor.getDescription() == null
+                        || factor.getDescription().isBlank()) {
+                    continue;
                 }
+
+                String description =
+                        factor.getDescription().trim();
+
+                int factorScore =
+                        resolveFactorScore(factor.getCategory());
+
+                // 同一要因は最高配点のみ採用
+                uniqueFactors.merge(
+                        description,
+                        factorScore,
+                        Math::max);
             }
         }
 
-        int score = 0;
+        // 2. 検出要因の合計点数
+        int score = uniqueFactors.values()
+                .stream()
+                .mapToInt(Integer::intValue)
+                .sum();
 
-        // 1. 地域推定レベルの加算（都道府県1点 / 市区町村2点・重複加算なし）[cite: 8]
+        // 画面表示用の検出要因
+        List<String> factors =
+                new ArrayList<>(uniqueFactors.keySet());
+
+        // 3. 地域推定レベルによる加点
         if (municipalityEstimated) {
+
             score += 2;
-            uniqueFactors.add("市区町村まで推定可能（2点）");
+            factors.add("市区町村まで推定可能（2点）");
+
         } else if (prefectureEstimated) {
+
             score += 1;
-            uniqueFactors.add("都道府県まで推定可能（1点）");
+            factors.add("都道府県まで推定可能（1点）");
         }
 
-        // 2. 検出要因ごとの配点（同一要因が複数項目に該当する場合は最高配点のみ適用）[cite: 8]
-        for (String factor : uniqueFactors) {
-            if (factor.endsWith("点）")) {
-                continue;
-            }
-            int factorScore = resolveHighestFactorScore(factor);
-            score += factorScore;
-        }
-
-        // 3. 危険度判定（8点以上: A判定 / 4〜7点: B判定 / 0〜3点: C判定）[cite: 8]
+        // 4. 危険度判定
         String riskLevel;
-        if (score >= 8) {
-            riskLevel = "A判定";
-        } else if (score >= 4) {
-            riskLevel = "B判定";
+
+        if (score >= 5) {
+            riskLevel = "A";
+        } else if (score == 4) {
+            riskLevel = "B";
         } else {
-            riskLevel = "C判定";
+            riskLevel = "C";
         }
 
+        // 5. 判定理由
         String reason = String.format(
-                "合計リスク点数は %d 点となり、判定基準に基づき「%s」と判定しました。",
-                score, riskLevel
+                "合計リスク点数は%d点となり、"
+                + "判定基準に基づき%sランクと判定しました。",
+                score,
+                riskLevel
         );
 
-        return new ScoringOutcome(score, riskLevel, List.copyOf(uniqueFactors), reason);
+        return new ScoringOutcome(
+                score,
+                riskLevel,
+                List.copyOf(factors),
+                reason
+        );
     }
 
-    private int resolveHighestFactorScore(String factor) {
-        // 学校名など生活圏につながる情報: 4点[cite: 8]
-        if (factor.contains("学校") || factor.contains("通学") || factor.contains("生活圏") || factor.contains("自宅")) {
-            return 4;
-        }
-        // 駅名・地名 / 具体的な施設名・店舗名: 3点[cite: 8]
-        if (factor.contains("駅") || factor.contains("地名") || factor.contains("施設") || factor.contains("店舗") || factor.contains("店")) {
-            return 3;
-        }
-        // その他、位置特定につながる情報（標識・ランドマーク等）の最低基準[cite: 8]
-        return 1;
+    // 分類コードごとの配点
+    private int resolveFactorScore(String category) {
+
+        return switch (category) {
+            case "PREFECTURE" -> 1;
+            case "MUNICIPALITY" -> 2;
+            case "PLACE_NAME" -> 3;
+            case "FACILITY" -> 2;
+            case "SCHOOL" -> 4;
+            case "ADDRESS" -> 4;
+            case "BUILDING" -> 1;
+            case "LANDSCAPE" -> 1;
+            case "MONUMENT" -> 2;
+            case "OTHER" -> 1;
+
+            default -> throw new IllegalArgumentException(
+                    "未定義の分類コード: " + category);
+        };
     }
 }

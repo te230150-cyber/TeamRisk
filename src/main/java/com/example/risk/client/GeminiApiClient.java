@@ -10,11 +10,11 @@ import com.google.genai.types.Blob;
 import com.google.genai.types.Content;
 import com.google.genai.types.GenerateContentConfig;
 import com.google.genai.types.GenerateContentResponse;
-// import com.google.genai.types.GoogleSearch;
-// import com.google.genai.types.GoogleMaps;
+import com.google.genai.types.GoogleSearch;
+import com.google.genai.types.GoogleMaps;
 import com.google.genai.types.Part;
 import com.google.genai.types.ThinkingConfig;
-// import com.google.genai.types.Tool;
+import com.google.genai.types.Tool;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
@@ -26,28 +26,50 @@ public class GeminiApiClient {
 
     private final Client client;
 
-    GenerateContentConfig config = GenerateContentConfig.builder()
-                                    .thinkingConfig(
-                                        ThinkingConfig.builder()
-                                            .thinkingBudget(1024)
-                                            .build())
-                                    // .tools(List.of(
-                                    //     Tool.builder()
-                                    //         .googleSearch(
-                                    //             GoogleSearch.builder()
-                                    //             .build())
-                                    //     .build(),
-                                    //     Tool.builder()
-                                    //         .googleMaps(
-                                    //             GoogleMaps.builder()
-                                    //             .build())
-                                    //     .build()))
-                                    .build();
+    // 通常のAPI呼び出し用（検索なし）
+    private final GenerateContentConfig normalConfig = GenerateContentConfig.builder()
+            .thinkingConfig(
+                    ThinkingConfig.builder()
+                            .thinkingBudget(1024)
+                            .build())
+            .build();
 
-    public GeminiApiClient(@Value("${API_KEY}") String api_key){
+    // 撮影場所推定用（Google Searchあり）
+    private final GenerateContentConfig searchConfig = GenerateContentConfig.builder()
+            .thinkingConfig(
+                    ThinkingConfig.builder()
+                            .thinkingBudget(1024)
+                            .build())
+            .tools(List.of(
+                    Tool.builder()
+                            .googleSearch(
+                                    GoogleSearch.builder().build())
+                            .build()))
+            .build();
+
+    // Google Maps検索用
+    private final GenerateContentConfig mapsConfig = GenerateContentConfig.builder()
+            .thinkingConfig(
+                    ThinkingConfig.builder()
+                            .thinkingBudget(1024)
+                            .build())
+            .tools(List.of(
+                    Tool.builder()
+                            .googleMaps(
+                                    GoogleMaps.builder().build())
+                            .build()))
+            .build();
+
+    public GeminiApiClient(@Value("${GEMINIAPIKEY}") String api_key) {
+        // プロキシ設定の確認
+        System.out.println("【プロキシ設定確認】");
+        System.out.println("HTTP Host: " + System.getProperty("http.proxyHost"));
+        System.out.println("HTTP Port: " + System.getProperty("http.proxyPort"));
+        System.out.println("HTTPS Host: " + System.getProperty("https.proxyHost"));
+        System.out.println("HTTPS Port: " + System.getProperty("https.proxyPort"));
         this.client = Client.builder()
-        .apiKey(api_key)
-        .build();
+                .apiKey(api_key)
+                .build();
     }
 
     public String sendImageToGemini(Object payload) {
@@ -62,34 +84,71 @@ public class GeminiApiClient {
                 """;
     }
 
-    public String generate_text(String pormpt){
-        try{
-            GenerateContentResponse response = client.models.generateContent("gemini-3.5-flash-lite", pormpt, config);
+    public String generate_text(String pormpt) {
+        try {
+            GenerateContentResponse response = client.models.generateContent("gemini-3.5-flash-lite", pormpt,
+                    normalConfig);
             return response.text();
-        }catch(Exception e){
-            log.error("API呼び出しに失敗",e);
+        } catch (Exception e) {
+            log.error("API呼び出しに失敗", e);
             return "";
         }
     }
 
-    public String generate_text_image(String pormpt,byte[] image,String mine_type){
-        try{
+    public String generate_text_image(String pormpt, byte[] image, String mine_type, SearchMode searchMode) {
+        try {
             Part part_text = Part.fromText(pormpt);
             Part part_image = Part.builder()
-                            .inlineData(
-                                Blob.builder()
+                    .inlineData(
+                            Blob.builder()
                                     .mimeType(mine_type)
                                     .data(image)
                                     .build())
-                            .build();
-            Content content = Content.builder()
-                                    .parts(List.of(part_text,part_image))
-                                    .build();
-            GenerateContentResponse response = client.models.generateContent("gemini-3.5-flash-lite", content, config);
-            return response.text();
-        }catch(Exception e){
-            throw new RuntimeException("API呼び出しに失敗しました", e);
-        }
+                    .build();
+        Content content = Content.builder()
+        .parts(List.of(part_text,part_image))
+        .build();
+
+           // 検索モードに応じてConfigを切り替える
+        GenerateContentConfig selectedConfig = switch (searchMode) {
+            case NONE -> normalConfig;
+            case GOOGLE_SEARCH -> searchConfig;
+            case GOOGLE_MAPS -> mapsConfig;
+           // 検索情報の確認
+           };
+        GenerateContentResponse response = client.models.generateContent("gemini-3.5-flash-lite", content, selectedConfig);
+        System.out.println("【検索モード】" + searchMode);
+        response.candidates().ifPresent(candidates -> {
+            candidates.forEach(candidate -> {
+                System.out.println(candidate.groundingMetadata());
+            });
+        });
+
+        return response.text();
+
+    } catch (Exception e) {
+        throw new RuntimeException("API呼び出しに失敗しました", e);
+    }
+}
+
+    // 検索有無の指定がない場合は検索しない
+    public String generate_text_image(
+            String pormpt,
+            byte[] image,
+            String mine_type) {
+
+        return generate_text_image(
+                pormpt,
+                image,
+                mine_type,
+                SearchMode.NONE);
+    }
+
+    public enum SearchMode {
+        NONE,
+        GOOGLE_SEARCH,
+        GOOGLE_MAPS
+
     }
 
 }
